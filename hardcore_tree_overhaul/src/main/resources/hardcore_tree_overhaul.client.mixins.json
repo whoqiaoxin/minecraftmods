@@ -1,0 +1,14 @@
+{
+  "required": true,
+  "package": "com.example.hardcoretree.mixin.client",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "LoomScreenMixin",
+    "HandledScreenAccessor",
+    "BlazeEntityRendererMixin",
+    "BlazeEntityModelAccessor"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

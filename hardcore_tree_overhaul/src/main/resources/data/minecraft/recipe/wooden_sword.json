@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "combat",
+  "key": {
+    "P": { "tag": "minecraft:planks" },
+    "T": { "item": "minecraft:stick" },
+    "E": { "tag": "c:slime_balls_or_string" }
+  },
+  "pattern": [
+    " P ",
+    " P ",
+    "ET "
+  ],
+  "result": {
+    "count": 1,
+    "id": "minecraft:wooden_sword"
+  }
+}
+
+

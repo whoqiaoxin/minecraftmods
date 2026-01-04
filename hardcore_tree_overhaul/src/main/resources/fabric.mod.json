@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "id": "hardcore_tree_overhaul",
+  "version": "${version}",
+  "name": "Hardcore Tree Overhaul",
+  "description": "A hardcore overhaul for forestry and crafting.",
+  "authors": [
+    "User"
+  ],
+  "contact": {
+    "homepage": "https://example.com/",
+    "sources": "https://github.com/example/mod"
+  },
+  "license": "MIT",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "com.example.hardcoretree.HardcoreTreeMod"
+    ],
+    "client": [
+      "com.example.hardcoretree.client.HardcoreTreeClient"
+    ],
+    "fabric-datagen": [
+      "com.example.hardcoretree.datagen.DataGenerators"
+    ]
+  },
+  "mixins": [
+    "hardcore_tree_overhaul.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=${loader_version}",
+    "minecraft": "~${minecraft_version}",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}
+

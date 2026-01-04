@@ -1,0 +1,6 @@
+{
+  "parent": "item/generated",
+  "textures": {
+    "layer0": "hardcore_tree_overhaul:item/copper_nugget"
+  }
+}

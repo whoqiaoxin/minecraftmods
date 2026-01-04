@@ -1,0 +1,13 @@
+{
+  "type": "hardcore_tree_overhaul:batch_smithing",
+  "addition": {
+    "tag": "c:fluxes"
+  },
+  "base": {
+    "item": "hardcore_tree_overhaul:copper_nugget"
+  },
+  "result": {
+    "count": 1,
+    "id": "minecraft:copper_ingot"
+  }
+}

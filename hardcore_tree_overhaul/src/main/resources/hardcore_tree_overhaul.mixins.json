@@ -1,0 +1,34 @@
+{
+  "required": true,
+  "package": "com.example.hardcoretree.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "MiningSpeedMixin",
+    "PlayerMixin",
+    "FurnaceMixin",
+    "SmithingScreenHandlerMixin",
+    "RecipeManagerMixin",
+    "LoomScreenHandlerMixin",
+    "OreFeatureMixin",
+    "MobEntityMixin",
+    "NetherPortalRestrictionMixin",
+    "PortalDestructionMixin",
+    "EnchantmentScreenHandlerMixin",
+    "EnderDragonEntityMixin",
+    "DragonFireballEntityMixin",
+    "StrafePlayerPhaseMixin",
+    "ProjectileEntityMixin",
+    "SiegeMobMixin",
+    "EliteSiegeMobMixin",
+    "EliteSiegeLivingMixin"
+  ],
+  "client": [
+    "client.LoomScreenMixin",
+    "client.HandledScreenAccessor",
+    "client.BlazeEntityRendererMixin",
+    "client.BlazeEntityModelAccessor"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

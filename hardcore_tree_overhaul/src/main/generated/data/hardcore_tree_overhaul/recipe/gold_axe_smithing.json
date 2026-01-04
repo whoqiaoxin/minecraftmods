@@ -1,0 +1,18 @@
+{
+  "type": "hardcore_tree_overhaul:batch_smithing",
+  "addition": {
+    "item": "minecraft:stick"
+  },
+  "addition_count": 3,
+  "base": {
+    "item": "minecraft:gold_ingot"
+  },
+  "base_count": 5,
+  "result": {
+    "count": 1,
+    "id": "minecraft:golden_axe"
+  },
+  "template": {
+    "item": "minecraft:wooden_axe"
+  }
+}

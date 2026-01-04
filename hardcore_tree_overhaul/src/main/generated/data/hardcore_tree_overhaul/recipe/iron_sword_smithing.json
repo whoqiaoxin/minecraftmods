@@ -1,0 +1,17 @@
+{
+  "type": "hardcore_tree_overhaul:batch_smithing",
+  "addition": {
+    "item": "minecraft:stick"
+  },
+  "base": {
+    "item": "minecraft:iron_ingot"
+  },
+  "base_count": 4,
+  "result": {
+    "count": 1,
+    "id": "minecraft:iron_sword"
+  },
+  "template": {
+    "item": "minecraft:wooden_sword"
+  }
+}

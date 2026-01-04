@@ -1,0 +1,13 @@
+{
+  "type": "hardcore_tree_overhaul:batch_smithing",
+  "addition": {
+    "tag": "c:fluxes"
+  },
+  "base": {
+    "item": "minecraft:gold_nugget"
+  },
+  "result": {
+    "count": 1,
+    "id": "minecraft:gold_ingot"
+  }
+}

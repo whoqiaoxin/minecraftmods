@@ -23,12 +23,15 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
+import java.security.SecureRandom;
 import java.util.List;
-import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.BiConsumer;
 
 @Mixin(ItemStack.class)
 public abstract class ItemStackMixin {
+
+    @Unique
+    private static final SecureRandom SECURE_RANDOM = new SecureRandom();
 
     // 1. Target ALL main constructors to ensure data is initialized
     @Inject(method = "<init>(Lnet/minecraft/item/ItemConvertible;I)V", at = @At("TAIL"))
@@ -43,6 +46,8 @@ public abstract class ItemStackMixin {
 
     @Inject(method = "<init>(Lnet/minecraft/registry/entry/RegistryEntry;ILnet/minecraft/component/ComponentChanges;)V", at = @At("TAIL"))
     private void onInit3(RegistryEntry<Item> entry, int count, ComponentChanges changes, CallbackInfo ci) {
+        // If it's being copied (has changes), we might NOT want to re-randomize
+        // unless it's a fresh copy from a template.
         checkAndInit();
     }
 
@@ -60,14 +65,15 @@ public abstract class ItemStackMixin {
     @Unique
     private boolean isEnchantableItem(ItemStack stack) {
         Item item = stack.getItem();
-        // Broaden the check: tools, armor, and items with enchantability > 0
+        // Tools, armor, and items with enchantability > 0
         return item.isEnchantable(stack) || stack.getMaxCount() == 1 || item.getEnchantability() > 0;
     }
 
     @Unique
     private void initializeSpecialData(ItemStack stack) {
-        // Use ThreadLocalRandom for high-performance, high-entropy random numbers
-        ThreadLocalRandom random = ThreadLocalRandom.current();
+        // Use a unique seed for every single instance to ensure randomness
+        long seed = SECURE_RANDOM.nextLong() ^ System.nanoTime() ^ System.identityHashCode(stack);
+        java.util.Random random = new java.util.Random(seed);
 
         // Abnormality
         int abnormality = 0;
@@ -102,7 +108,10 @@ public abstract class ItemStackMixin {
         ItemStack stack = (ItemStack) (Object) this;
         SpecialItemData data = stack.get(HardcoreTreeMod.SPECIAL_DATA);
         if (data != null && data.durabilityMod() != 1.0f) {
-            cir.setReturnValue((int) (cir.getReturnValue() * data.durabilityMod()));
+            int original = cir.getReturnValue();
+            if (original > 0) {
+                cir.setReturnValue(Math.max(1, (int) (original * data.durabilityMod())));
+            }
         }
     }
 
@@ -122,7 +131,7 @@ public abstract class ItemStackMixin {
         SpecialItemData data = ((ItemStack) (Object) this).get(HardcoreTreeMod.SPECIAL_DATA);
         if (data == null) return;
 
-        // Apply Volatility
+        // Apply Volatility to Weapon Stats
         if (slot == EquipmentSlot.MAINHAND) {
             if (data.damageMod() != 1.0f) {
                 attributeModifierConsumer.accept(EntityAttributes.GENERIC_ATTACK_DAMAGE, 
@@ -134,9 +143,12 @@ public abstract class ItemStackMixin {
             }
         }
         
-        if (data.armorMod() != 1.0f) {
-            attributeModifierConsumer.accept(EntityAttributes.GENERIC_ARMOR, 
-                new EntityAttributeModifier(Identifier.of(HardcoreTreeMod.MOD_ID, "volatility_armor"), (double)data.armorMod() - 1.0, EntityAttributeModifier.Operation.ADD_MULTIPLIED_BASE));
+        // Apply Volatility to Armor Stats
+        if (slot == EquipmentSlot.HEAD || slot == EquipmentSlot.CHEST || slot == EquipmentSlot.LEGS || slot == EquipmentSlot.FEET) {
+            if (data.armorMod() != 1.0f) {
+                attributeModifierConsumer.accept(EntityAttributes.GENERIC_ARMOR, 
+                    new EntityAttributeModifier(Identifier.of(HardcoreTreeMod.MOD_ID, "volatility_armor"), (double)data.armorMod() - 1.0, EntityAttributeModifier.Operation.ADD_MULTIPLIED_BASE));
+            }
         }
     }
 

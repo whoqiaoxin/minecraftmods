@@ -31,6 +31,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.Redirect;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import java.util.ArrayList;
@@ -44,6 +45,8 @@ public abstract class EnchantmentScreenHandlerMixin extends ScreenHandler {
     @Shadow @Final private Inventory inventory;
     @Shadow @Final private ScreenHandlerContext context;
     @Shadow @Final public int[] enchantmentPower;
+    @Shadow @Final public int[] enchantmentId;
+    @Shadow @Final public int[] enchantmentLevel;
     @Shadow @Final private Property seed;
 
     protected EnchantmentScreenHandlerMixin(ScreenHandlerType<?> type, int syncId) {
@@ -52,7 +55,6 @@ public abstract class EnchantmentScreenHandlerMixin extends ScreenHandler {
 
     @Shadow public abstract void onContentChanged(Inventory inventory);
 
-    // Use ModifyArg to wrap the reagent slot without needing to call addSlot (fixing the @Shadow crash)
     @ModifyArg(method = "<init>(ILnet/minecraft/entity/player/PlayerInventory;Lnet/minecraft/screen/ScreenHandlerContext;)V",
             at = @At(value = "INVOKE", target = "Lnet/minecraft/screen/EnchantmentScreenHandler;addSlot(Lnet/minecraft/screen/slot/Slot;)Lnet/minecraft/screen/slot/Slot;", ordinal = 1),
             index = 0)
@@ -65,12 +67,32 @@ public abstract class EnchantmentScreenHandlerMixin extends ScreenHandler {
         };
     }
 
-    @Redirect(method = "*", at = @At(value = "INVOKE", target = "Lnet/minecraft/item/ItemStack;isOf(Lnet/minecraft/item/Item;)Z"))
+    @Redirect(method = "onContentChanged", at = @At(value = "INVOKE", target = "Lnet/minecraft/item/ItemStack;isOf(Lnet/minecraft/item/Item;)Z"))
     private boolean onIsOf(ItemStack stack, net.minecraft.item.Item item) {
         if (item == Items.LAPIS_LAZULI) {
             return stack.isOf(Items.LAPIS_LAZULI) || stack.isOf(Items.END_CRYSTAL);
         }
         return stack.isOf(item);
+    }
+
+    @Inject(method = "onContentChanged", at = @At("TAIL"))
+    private void onContentChangedTail(Inventory inventory, CallbackInfo ci) {
+        if (inventory == this.inventory) {
+            ItemStack itemStack = inventory.getStack(0);
+            ItemStack reagentStack = inventory.getStack(1);
+
+            if (!itemStack.isEmpty() && reagentStack.isOf(Items.END_CRYSTAL)) {
+                SpecialItemData data = itemStack.get(HardcoreTreeMod.SPECIAL_DATA);
+                if (data != null && data.enchantCount() > 0) {
+                    // Force buttons to be enabled for Extra Enchantment
+                    for (int i = 0; i < 3; i++) {
+                        this.enchantmentPower[i] = 30;
+                        this.enchantmentId[i] = 1; // Dummy ID
+                        this.enchantmentLevel[i] = 10; // Dummy Level
+                    }
+                }
+            }
+        }
     }
 
     private void applyExtraEnchantment(PlayerEntity player, ItemStack stack, ItemStack reagent) {
@@ -126,88 +148,15 @@ public abstract class EnchantmentScreenHandlerMixin extends ScreenHandler {
             }
         }
         
-        if (itemStack.isEmpty() || !itemStack.isEnchantable()) {
-             return;
+        if (itemStack.isEmpty()) return;
+
+        // Redirect vanilla enchantment if using End Crystal but no extra enchantments
+        if (reagentStack.isOf(Items.END_CRYSTAL)) {
+             // Handle as if it were Lapis for vanilla enchantments if we want to allow that
+             // But the user specifically wants End Crystal for "Extra Enchantment"
+             if (data == null || data.enchantCount() <= 0) {
+                 // Do nothing, let it fail or handle normally
+             }
         }
-
-        if (!player.getAbilities().creativeMode) {
-            if (reagentStack.getCount() < 1) return;
-            if (player.experienceLevel < (id + 1) && (id + 1) > 1) { 
-                if (player.experienceLevel < 1) return;
-            }
-        }
-
-        cir.setReturnValue(true);
-
-        this.context.run((world, pos) -> {
-            var random = world.getRandom();
-            int power = this.enchantmentPower[id];
-            if (power < 1) power = 1;
-
-            var registryManager = world.getRegistryManager();
-            @SuppressWarnings("unchecked")
-            Stream<RegistryEntry<Enchantment>> enchantmentStream = (Stream<RegistryEntry<Enchantment>>) (Stream<?>) registryManager.get(RegistryKeys.ENCHANTMENT).streamEntries();
-            
-            List<net.minecraft.enchantment.EnchantmentLevelEntry> baseList = 
-                EnchantmentHelper.generateEnchantments(random, itemStack, power, enchantmentStream);
-
-            int availableReagent = reagentStack.getCount();
-            int extraReagent = availableReagent - 1; 
-            int consumed = 1;
-            
-            if (extraReagent > 0 && (reagentStack.isOf(Items.LAPIS_LAZULI) || reagentStack.isOf(Items.END_CRYSTAL))) {
-                var enchantmentRegistry = registryManager.get(RegistryKeys.ENCHANTMENT);
-                List<RegistryEntry<Enchantment>> compatibleEnchantments = new ArrayList<>();
-                for (var entry : enchantmentRegistry.iterateEntries(EnchantmentTags.IN_ENCHANTING_TABLE)) {
-                    if (entry.value().isAcceptableItem(itemStack)) {
-                         boolean alreadyHas = false;
-                         for (var base : baseList) {
-                             if (base.enchantment.matchesId(entry.getKey().get().getValue()) || !Enchantment.canBeCombined(base.enchantment, entry)) {
-                                 alreadyHas = true; 
-                                 break;
-                             }
-                         }
-                         if (!alreadyHas) compatibleEnchantments.add(entry);
-                    }
-                }
-                
-                int addedCount = 0;
-                for (int i = 0; i < extraReagent; i++) {
-                    if (addedCount >= compatibleEnchantments.size()) break;
-                    consumed++;
-                    if (random.nextFloat() < 0.10f) {
-                        if (!compatibleEnchantments.isEmpty()) {
-                            int index = random.nextInt(compatibleEnchantments.size());
-                            RegistryEntry<Enchantment> toAdd = compatibleEnchantments.remove(index);
-                            baseList.add(new net.minecraft.enchantment.EnchantmentLevelEntry(toAdd, 1 + random.nextInt(toAdd.value().getMaxLevel())));
-                            addedCount++;
-                            final RegistryEntry<Enchantment> newlyAdded = toAdd;
-                            compatibleEnchantments.removeIf(e -> !Enchantment.canBeCombined(e, newlyAdded));
-                        }
-                    }
-                }
-            }
-            
-            var enchantmentRegistry = registryManager.get(RegistryKeys.ENCHANTMENT);
-            enchantmentRegistry.getEntry(Enchantments.VANISHING_CURSE).ifPresent(e -> {
-                if (random.nextFloat() < 0.25f && e.value().isAcceptableItem(itemStack)) baseList.add(new net.minecraft.enchantment.EnchantmentLevelEntry(e, 1));
-            });
-            enchantmentRegistry.getEntry(Enchantments.BINDING_CURSE).ifPresent(e -> {
-                if (random.nextFloat() < 0.25f && e.value().isAcceptableItem(itemStack)) baseList.add(new net.minecraft.enchantment.EnchantmentLevelEntry(e, 1));
-            });
-            
-            if (!baseList.isEmpty()) {
-                for (var entry : baseList) itemStack.addEnchantment(entry.enchantment, entry.level);
-                if (!player.getAbilities().creativeMode) {
-                    reagentStack.decrement(consumed);
-                    player.applyEnchantmentCosts(itemStack, id + 2);
-                } else {
-                    player.applyEnchantmentCosts(itemStack, 0);
-                }
-                world.playSound(null, pos, SoundEvents.BLOCK_ENCHANTMENT_TABLE_USE, SoundCategory.BLOCKS, 1.0F, world.random.nextFloat() * 0.1F + 0.9F);
-                this.inventory.markDirty();
-                this.onContentChanged(this.inventory);
-            }
-        });
     }
 }

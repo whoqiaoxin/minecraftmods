@@ -2,5 +2,7 @@
   "item.hardcore_tree_overhaul.copper_nugget": "铜粒",
   "item.hardcore_tree_overhaul.reinforced_zombie_spawn_egg": "强化僵尸刷怪蛋",
   "item.hardcore_tree_overhaul.elite_zombie_spawn_egg": "精英僵尸刷怪蛋",
-  "entity.hardcore_tree_overhaul.reinforced_zombie": "强化僵尸"
+  "item.hardcore_tree_overhaul.siege_zombie_spawn_egg": "攻城僵尸刷怪蛋",
+  "entity.hardcore_tree_overhaul.reinforced_zombie": "强化僵尸",
+  "effect.hardcore_tree_overhaul.horde": "尸潮"
 }

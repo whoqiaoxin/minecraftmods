@@ -60,6 +60,15 @@ public class SiegeUtils {
 
     public static boolean isSolid(World world, BlockPos pos) {
         BlockState state = world.getBlockState(pos);
-        return !state.isAir() && state.getHardness(world, pos) >= 0; 
+        if (state.isAir() || state.getHardness(world, pos) < 0) return false;
+        
+        // Ignore climbables (prefer climbing)
+        if (state.isOf(net.minecraft.block.Blocks.VINE) || 
+            state.isOf(net.minecraft.block.Blocks.LADDER) || 
+            state.isOf(net.minecraft.block.Blocks.GLOW_LICHEN)) {
+            return false;
+        }
+        
+        return true; 
     }
 }

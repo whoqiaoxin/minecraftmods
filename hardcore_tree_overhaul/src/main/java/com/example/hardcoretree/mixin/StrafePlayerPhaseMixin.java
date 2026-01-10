@@ -6,6 +6,7 @@ import net.minecraft.entity.boss.dragon.EnderDragonEntity;
 import net.minecraft.entity.boss.dragon.phase.StrafePlayerPhase;
 import net.minecraft.entity.projectile.DragonFireballEntity;
 import net.minecraft.util.math.Vec3d;
+import net.minecraft.util.math.random.Random;
 import net.minecraft.world.World;
 import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
@@ -13,10 +14,18 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
 
+import net.minecraft.util.math.random.Random;
+// ... (imports)
 @Mixin(StrafePlayerPhase.class)
-public class StrafePlayerPhaseMixin {
+public abstract class StrafePlayerPhaseMixin {
 
     @Shadow @Nullable private LivingEntity target;
+
+    @Redirect(method = "serverTick", at = @At(value = "INVOKE", target = "Lnet/minecraft/util/math/random/Random;nextInt(I)I"))
+    private int onRandomNextInt(Random random, int range) {
+        // Reduced random range to speed up frequency
+        return 0;
+    }
 
     @Redirect(method = "serverTick", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/World;spawnEntity(Lnet/minecraft/entity/Entity;)Z"))
     private boolean onSpawnEntity(World world, Entity entity) {
@@ -33,11 +42,6 @@ public class StrafePlayerPhaseMixin {
                 double dz = this.target.getZ() - dragon.getZ();
                 
                 for (int i = 0; i < 4; i++) {
-                    // Add random spread to the target vector
-                    // Distance is large, so spread needs to be relative? 
-                    // DragonFireballEntity constructor normalizes the vector.
-                    // So we just need to perturb the direction.
-                    
                     double spread = 2.0; 
                     double offX = (world.random.nextDouble() - 0.5) * spread;
                     double offY = (world.random.nextDouble() - 0.5) * spread;

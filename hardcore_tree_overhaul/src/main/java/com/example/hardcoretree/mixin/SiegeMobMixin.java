@@ -1,5 +1,6 @@
 package com.example.hardcoretree.mixin;
 
+import com.example.hardcoretree.entity.ai.HordeTargetGoal;
 import com.example.hardcoretree.entity.ai.siege.SiegeBreakBlockGoal;
 import com.example.hardcoretree.entity.ai.siege.SiegeBuildGoal;
 import net.minecraft.enchantment.Enchantments;
@@ -43,7 +44,12 @@ public abstract class SiegeMobMixin extends LivingEntity {
         if ((Object)this instanceof ZombieEntity || (Object)this instanceof AbstractSkeletonEntity) {
              boolean hasSiegeTag = this.getCommandTags().contains("siege_variant");
              boolean hasEliteTag = this.getCommandTags().contains("elite_variant");
-             
+             boolean hasHordeTag = this.getCommandTags().contains("horde_zombie");
+
+             if (hasHordeTag) {
+                 this.targetSelector.add(0, new HordeTargetGoal((MobEntity)(Object)this));
+             }
+
              boolean isSiege = hasSiegeTag || hasEliteTag;
 
              if (!isSiege && this.getRandom().nextFloat() < 0.01f) {

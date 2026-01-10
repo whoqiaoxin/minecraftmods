@@ -1,5 +1,6 @@
 package com.example.hardcoretree.entity.ai.siege;
 
+import com.example.hardcoretree.HardcoreTreeMod;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.PotionContentsComponent;
 import net.minecraft.entity.LivingEntity;
@@ -55,7 +56,11 @@ public class EliteSiegeLogic {
     }
     
     public static void onDeath(MobEntity mob, DamageSource source) {
-        if (!SiegeUtils.isElite(mob)) return;
+        if (!SiegeUtils.isElite(mob)) {
+            HardcoreTreeMod.LOGGER.info("Mob died but it was not Elite");
+            return;
+        }
+        HardcoreTreeMod.LOGGER.info("Elite mob died! Attacker: " + source.getAttacker());
         
         mob.dropStack(new ItemStack(Items.DIAMOND, mob.getRandom().nextInt(4))); 
         mob.dropStack(new ItemStack(Items.MOSSY_COBBLESTONE, 5 + mob.getRandom().nextInt(66))); 
@@ -83,7 +88,8 @@ public class EliteSiegeLogic {
         if (source.getAttacker() instanceof PlayerEntity player) {
              int level = 1 + mob.getRandom().nextInt(3); 
              int duration = (30 + mob.getRandom().nextInt(51)) * 60 * 20; 
-             player.addStatusEffect(new StatusEffectInstance(StatusEffects.BAD_OMEN, duration, level - 1));
+             // Apply Horde Effect
+             player.addStatusEffect(new StatusEffectInstance(HardcoreTreeMod.HORDE_ENTRY, duration, level - 1));
         }
     }
     

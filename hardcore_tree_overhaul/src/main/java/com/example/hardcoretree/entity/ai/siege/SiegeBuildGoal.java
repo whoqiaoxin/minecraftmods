@@ -38,10 +38,12 @@ public class SiegeBuildGoal extends Goal {
             }
         }
 
-        // 2. Wall Climb Mode: Stuck on thick obstruction
+        // 2. Wall Climb Mode: Stuck on any obstruction
         if (mob.horizontalCollision || (mob.getNavigation().isIdle() && target != null)) {
             obstruction = SiegeUtils.findObstruction(mob);
-            if (obstruction != null && obstruction.isThick) {
+            if (obstruction != null) {
+                // Building over thin walls is allowed but maybe with a logic check or 
+                // just let it happen since building is higher priority than breaking.
                 pillarMode = false;
                 return true;
             }

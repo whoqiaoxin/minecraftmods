@@ -2,5 +2,7 @@
   "item.hardcore_tree_overhaul.copper_nugget": "Copper Nugget",
   "item.hardcore_tree_overhaul.reinforced_zombie_spawn_egg": "Reinforced Zombie Spawn Egg",
   "item.hardcore_tree_overhaul.elite_zombie_spawn_egg": "Elite Zombie Spawn Egg",
-  "entity.hardcore_tree_overhaul.reinforced_zombie": "Reinforced Zombie"
+  "item.hardcore_tree_overhaul.siege_zombie_spawn_egg": "Siege Zombie Spawn Egg",
+  "entity.hardcore_tree_overhaul.reinforced_zombie": "Reinforced Zombie",
+  "effect.hardcore_tree_overhaul.horde": "Zombie Horde"
 }

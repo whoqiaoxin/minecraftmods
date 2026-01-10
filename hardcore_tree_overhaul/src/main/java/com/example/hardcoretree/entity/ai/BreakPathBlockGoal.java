@@ -147,6 +147,11 @@ public class BreakPathBlockGoal extends Goal {
         if (state.isAir() || state.getHardness(this.mob.getWorld(), pos) < 0) return false;
         
         Block block = state.getBlock();
+        // Ignore climbable blocks (prefer climbing)
+        if (block == Blocks.VINE || block == Blocks.LADDER || block == Blocks.GLOW_LICHEN || block == Blocks.WEEPING_VINES || block == Blocks.TWISTING_VINES) {
+            return false;
+        }
+
         if (block == Blocks.OBSIDIAN || 
             block == Blocks.REINFORCED_DEEPSLATE || 
             block == Blocks.BEDROCK || 

@@ -24,14 +24,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import java.util.List;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.BiConsumer;
 
 @Mixin(ItemStack.class)
 public abstract class ItemStackMixin {
-
-    // Use a high-entropy random source to avoid identical values in rapid succession
-    @Unique
-    private static final java.util.Random JAVA_RANDOM = new java.util.Random();
 
     // 1. Target ALL main constructors to ensure data is initialized
     @Inject(method = "<init>(Lnet/minecraft/item/ItemConvertible;I)V", at = @At("TAIL"))
@@ -69,36 +66,34 @@ public abstract class ItemStackMixin {
 
     @Unique
     private void initializeSpecialData(ItemStack stack) {
-        synchronized (JAVA_RANDOM) {
-            // Re-seed with nanoTime to ensure uniqueness even if called very fast
-            JAVA_RANDOM.setSeed(JAVA_RANDOM.nextLong() ^ System.nanoTime());
+        // Use ThreadLocalRandom for high-performance, high-entropy random numbers
+        ThreadLocalRandom random = ThreadLocalRandom.current();
 
-            // Abnormality
-            int abnormality = 0;
-            float roll = JAVA_RANDOM.nextFloat() * 100.0f;
-            if (roll < 0.1f) abnormality = 5;
-            else if (roll < 0.4f) abnormality = 4;
-            else if (roll < 1.0f) abnormality = 3;
-            else if (roll < 2.0f) abnormality = 2;
-            else if (roll < 5.0f) abnormality = 1;
+        // Abnormality
+        int abnormality = 0;
+        float roll = random.nextFloat() * 100.0f;
+        if (roll < 0.1f) abnormality = 5;
+        else if (roll < 0.4f) abnormality = 4;
+        else if (roll < 1.0f) abnormality = 3;
+        else if (roll < 2.0f) abnormality = 2;
+        else if (roll < 5.0f) abnormality = 1;
 
-            // Volatility
-            int volatility = JAVA_RANDOM.nextFloat() < 0.003f ? 30 : JAVA_RANDOM.nextInt(31); // 0-30 inclusive
+        // Volatility
+        int volatility = random.nextFloat() < 0.003f ? 30 : random.nextInt(31); // 0-30 inclusive
 
-            float vMult = volatility * 0.02f;
-            float damageMod = 1.0f + (JAVA_RANDOM.nextBoolean() ? vMult : -vMult);
-            float durabilityMod = 1.0f + (JAVA_RANDOM.nextBoolean() ? vMult : -vMult);
-            float armorMod = 1.0f + (JAVA_RANDOM.nextBoolean() ? vMult : -vMult);
-            float enchantabilityMod = 1.0f + (JAVA_RANDOM.nextBoolean() ? vMult : -vMult);
-            float miningSpeedMod = 1.0f + (JAVA_RANDOM.nextBoolean() ? vMult : -vMult);
-            float attackSpeedMod = 1.0f + (JAVA_RANDOM.nextBoolean() ? vMult : -vMult);
-            float hueMod = (JAVA_RANDOM.nextBoolean() ? 1.0f : -1.0f) * (volatility * 0.01f);
+        float vMult = volatility * 0.02f;
+        float damageMod = 1.0f + (random.nextBoolean() ? vMult : -vMult);
+        float durabilityMod = 1.0f + (random.nextBoolean() ? vMult : -vMult);
+        float armorMod = 1.0f + (random.nextBoolean() ? vMult : -vMult);
+        float enchantabilityMod = 1.0f + (random.nextBoolean() ? vMult : -vMult);
+        float miningSpeedMod = 1.0f + (random.nextBoolean() ? vMult : -vMult);
+        float attackSpeedMod = 1.0f + (random.nextBoolean() ? vMult : -vMult);
+        float hueMod = (random.nextBoolean() ? 1.0f : -1.0f) * (volatility * 0.01f);
 
-            stack.set(HardcoreTreeMod.SPECIAL_DATA, new SpecialItemData(
-                abnormality, volatility, abnormality, 0.0f, 0.0f, 0.0f,
-                damageMod, durabilityMod, armorMod, enchantabilityMod, miningSpeedMod, attackSpeedMod, hueMod
-            ));
-        }
+        stack.set(HardcoreTreeMod.SPECIAL_DATA, new SpecialItemData(
+            abnormality, volatility, abnormality, 0.0f, 0.0f, 0.0f,
+            damageMod, durabilityMod, armorMod, enchantabilityMod, miningSpeedMod, attackSpeedMod, hueMod
+        ));
     }
 
     // 2. Modify Durability

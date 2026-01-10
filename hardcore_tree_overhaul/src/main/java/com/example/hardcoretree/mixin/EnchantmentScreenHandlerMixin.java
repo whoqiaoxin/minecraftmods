@@ -20,15 +20,16 @@ import net.minecraft.screen.Property;
 import net.minecraft.screen.ScreenHandler;
 import net.minecraft.screen.ScreenHandlerContext;
 import net.minecraft.screen.ScreenHandlerType;
+import net.minecraft.screen.slot.Slot;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.util.math.BlockPos;
-import net.minecraft.screen.slot.Slot;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
@@ -44,7 +45,6 @@ public abstract class EnchantmentScreenHandlerMixin extends ScreenHandler {
     @Shadow @Final private ScreenHandlerContext context;
     @Shadow @Final public int[] enchantmentPower;
     @Shadow @Final private Property seed;
-    @Shadow protected abstract Slot addSlot(Slot slot);
 
     protected EnchantmentScreenHandlerMixin(ScreenHandlerType<?> type, int syncId) {
         super(type, syncId);
@@ -52,16 +52,17 @@ public abstract class EnchantmentScreenHandlerMixin extends ScreenHandler {
 
     @Shadow public abstract void onContentChanged(Inventory inventory);
 
-    // Redirect the Lapis slot creation to allow End Crystals
-    @Redirect(method = "<init>(ILnet/minecraft/entity/player/PlayerInventory;Lnet/minecraft/screen/ScreenHandlerContext;)V",
-            at = @At(value = "INVOKE", target = "Lnet/minecraft/screen/EnchantmentScreenHandler;addSlot(Lnet/minecraft/screen/slot/Slot;)Lnet/minecraft/screen/slot/Slot;", ordinal = 1))
-    private Slot onAddReagentSlot(EnchantmentScreenHandler handler, Slot slot) {
-        return this.addSlot(new Slot(slot.inventory, slot.getIndex(), slot.x, slot.y) {
+    // Use ModifyArg to wrap the reagent slot without needing to call addSlot (fixing the @Shadow crash)
+    @ModifyArg(method = "<init>(ILnet/minecraft/entity/player/PlayerInventory;Lnet/minecraft/screen/ScreenHandlerContext;)V",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/screen/EnchantmentScreenHandler;addSlot(Lnet/minecraft/screen/slot/Slot;)Lnet/minecraft/screen/slot/Slot;", ordinal = 1),
+            index = 0)
+    private Slot onAddReagentSlot(Slot slot) {
+        return new Slot(slot.inventory, slot.getIndex(), slot.x, slot.y) {
             @Override
             public boolean canInsert(ItemStack stack) {
                 return stack.isOf(Items.LAPIS_LAZULI) || stack.isOf(Items.END_CRYSTAL);
             }
-        });
+        };
     }
 
     @Redirect(method = "*", at = @At(value = "INVOKE", target = "Lnet/minecraft/item/ItemStack;isOf(Lnet/minecraft/item/Item;)Z"))

@@ -5,6 +5,9 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.network.RegistryByteBuf;
 import net.minecraft.network.codec.PacketCodec;
 import net.minecraft.network.codec.PacketCodecs;
+import net.minecraft.util.Uuids;
+
+import java.util.UUID;
 
 public record SpecialItemData(
     int abnormality, 
@@ -19,9 +22,10 @@ public record SpecialItemData(
     float enchantabilityMod,
     float miningSpeedMod,
     float attackSpeedMod,
-    float volatilityHueMod
+    float volatilityHueMod,
+    UUID instanceId
 ) {
-    public static final SpecialItemData DEFAULT = new SpecialItemData(0, 0, 0, 0.0f, 0.0f, 0.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0.0f);
+    public static final SpecialItemData DEFAULT = new SpecialItemData(0, 0, 0, 0.0f, 0.0f, 0.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0.0f, new UUID(0, 0));
 
     public static final Codec<SpecialItemData> CODEC = RecordCodecBuilder.create(instance ->
         instance.group(
@@ -37,7 +41,8 @@ public record SpecialItemData(
             Codec.FLOAT.fieldOf("enchantabilityMod").forGetter(SpecialItemData::enchantabilityMod),
             Codec.FLOAT.fieldOf("miningSpeedMod").forGetter(SpecialItemData::miningSpeedMod),
             Codec.FLOAT.fieldOf("attackSpeedMod").forGetter(SpecialItemData::attackSpeedMod),
-            Codec.FLOAT.fieldOf("volatilityHueMod").forGetter(SpecialItemData::volatilityHueMod)
+            Codec.FLOAT.fieldOf("volatilityHueMod").forGetter(SpecialItemData::volatilityHueMod),
+            Uuids.INT_STREAM_CODEC.fieldOf("instanceId").forGetter(SpecialItemData::instanceId)
         ).apply(instance, SpecialItemData::new)
     );
 
@@ -56,29 +61,25 @@ public record SpecialItemData(
             buf.writeFloat(value.miningSpeedMod);
             buf.writeFloat(value.attackSpeedMod);
             buf.writeFloat(value.volatilityHueMod);
+            buf.writeUuid(value.instanceId);
         },
         buf -> new SpecialItemData(
-            buf.readVarInt(),
-            buf.readVarInt(),
-            buf.readVarInt(),
-            buf.readFloat(),
-            buf.readFloat(),
-            buf.readFloat(),
-            buf.readFloat(),
-            buf.readFloat(),
-            buf.readFloat(),
-            buf.readFloat(),
-            buf.readFloat(),
-            buf.readFloat(),
-            buf.readFloat()
+            buf.readVarInt(), buf.readVarInt(), buf.readVarInt(),
+            buf.readFloat(), buf.readFloat(), buf.readFloat(),
+            buf.readFloat(), buf.readFloat(), buf.readFloat(), buf.readFloat(), buf.readFloat(), buf.readFloat(), buf.readFloat(),
+            buf.readUuid()
         )
     );
 
     public SpecialItemData withEnchantCount(int count) {
-        return new SpecialItemData(abnormality, volatility, count, hueShift, opacityShift, brightnessShift, damageMod, durabilityMod, armorMod, enchantabilityMod, miningSpeedMod, attackSpeedMod, volatilityHueMod);
+        return new SpecialItemData(abnormality, volatility, count, hueShift, opacityShift, brightnessShift, damageMod, durabilityMod, armorMod, enchantabilityMod, miningSpeedMod, attackSpeedMod, volatilityHueMod, instanceId);
     }
 
     public SpecialItemData withVisuals(float hue, float opacity, float brightness) {
-        return new SpecialItemData(abnormality, volatility, enchantCount, hue, opacity, brightness, damageMod, durabilityMod, armorMod, enchantabilityMod, miningSpeedMod, attackSpeedMod, volatilityHueMod);
+        return new SpecialItemData(abnormality, volatility, enchantCount, hue, opacity, brightness, damageMod, durabilityMod, armorMod, enchantabilityMod, miningSpeedMod, attackSpeedMod, volatilityHueMod, instanceId);
+    }
+    
+    public SpecialItemData withInstanceId(UUID id) {
+        return new SpecialItemData(abnormality, volatility, enchantCount, hueShift, opacityShift, brightnessShift, damageMod, durabilityMod, armorMod, enchantabilityMod, miningSpeedMod, attackSpeedMod, volatilityHueMod, id);
     }
 }

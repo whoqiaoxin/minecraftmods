@@ -25,7 +25,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import java.security.SecureRandom;
 import java.util.List;
-import java.util.concurrent.atomic.AtomicLong;
+import java.util.UUID;
 import java.util.function.BiConsumer;
 
 @Mixin(ItemStack.class)
@@ -33,46 +33,33 @@ public abstract class ItemStackMixin {
 
     @Unique
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
-    @Unique
-    private static final AtomicLong UNIQUE_COUNTER = new AtomicLong(SECURE_RANDOM.nextLong());
 
-    // 1. Target ALL main constructors
+    // 1. Initialize data when a new stack is created
     @Inject(method = "<init>(Lnet/minecraft/item/ItemConvertible;I)V", at = @At("TAIL"))
     private void onInit1(net.minecraft.item.ItemConvertible item, int count, CallbackInfo ci) {
-        checkAndInit(false);
+        checkAndInit();
     }
 
     @Inject(method = "<init>(Lnet/minecraft/registry/entry/RegistryEntry;I)V", at = @At("TAIL"))
     private void onInit2(RegistryEntry<Item> entry, int count, CallbackInfo ci) {
-        checkAndInit(false);
+        checkAndInit();
     }
 
     @Inject(method = "<init>(Lnet/minecraft/registry/entry/RegistryEntry;ILnet/minecraft/component/ComponentChanges;)V", at = @At("TAIL"))
     private void onInit3(RegistryEntry<Item> entry, int count, ComponentChanges changes, CallbackInfo ci) {
-        // For copies (creative menu), we want to FORCE re-randomization if it's a fresh drag
-        checkAndInit(true);
+        checkAndInit();
     }
 
     @Unique
-    private void checkAndInit(boolean forceIfDuplicate) {
+    private void checkAndInit() {
         ItemStack stack = (ItemStack) (Object) this;
         if (!stack.isEmpty() && isEnchantableItem(stack)) {
-            // If it already has data, check if we should re-roll
-            // (e.g. creative menu items often share the same abnormality/volatility)
-            if (!stack.contains(HardcoreTreeMod.SPECIAL_DATA)) {
-                initializeSpecialData(stack);
-            } else if (forceIfDuplicate && isFromCreativeOrStaticSource(stack)) {
+            SpecialItemData data = stack.get(HardcoreTreeMod.SPECIAL_DATA);
+            // If missing OR if it's a clone from a template (instanceId is 0,0)
+            if (data == null || (data.instanceId().getMostSignificantBits() == 0 && data.instanceId().getLeastSignificantBits() == 0)) {
                 initializeSpecialData(stack);
             }
         }
-    }
-
-    @Unique
-    private boolean isFromCreativeOrStaticSource(ItemStack stack) {
-        // Items with exactly 0 abnormality and 0 volatility coming from constructors 
-        // with ComponentChanges often indicate a "cloned" template.
-        SpecialItemData data = stack.get(HardcoreTreeMod.SPECIAL_DATA);
-        return data != null && data.abnormality() == 0 && data.volatility() == 0;
     }
 
     @Unique
@@ -83,8 +70,8 @@ public abstract class ItemStackMixin {
 
     @Unique
     private void initializeSpecialData(ItemStack stack) {
-        // Force absolute uniqueness using nanoTime + unique counter + secure random
-        long seed = SECURE_RANDOM.nextLong() ^ System.nanoTime() ^ UNIQUE_COUNTER.getAndIncrement();
+        // Use high-entropy random
+        long seed = SECURE_RANDOM.nextLong() ^ System.nanoTime() ^ System.identityHashCode(stack);
         java.util.Random random = new java.util.Random(seed);
 
         // Abnormality
@@ -96,7 +83,7 @@ public abstract class ItemStackMixin {
         else if (roll < 2.0f) abnormality = 2;
         else if (roll < 5.0f) abnormality = 1;
 
-        // Volatility (0-30)
+        // Volatility
         int volatility = random.nextFloat() < 0.003f ? 30 : random.nextInt(31);
 
         float vMult = volatility * 0.02f;
@@ -106,13 +93,12 @@ public abstract class ItemStackMixin {
         float enchantabilityMod = 1.0f + (random.nextBoolean() ? vMult : -vMult);
         float miningSpeedMod = 1.0f + (random.nextBoolean() ? vMult : -vMult);
         float attackSpeedMod = 1.0f + (random.nextBoolean() ? vMult : -vMult);
-        
-        // Volatility Hue: ±1% per point -> ±30% max
-        float volHueShift = (random.nextBoolean() ? 1.0f : -1.0f) * (volatility * 0.01f);
+        float hueMod = (random.nextBoolean() ? 1.0f : -1.0f) * (volatility * 0.01f);
 
         stack.set(HardcoreTreeMod.SPECIAL_DATA, new SpecialItemData(
             abnormality, volatility, abnormality, 0.0f, 0.0f, 0.0f,
-            damageMod, durabilityMod, armorMod, enchantabilityMod, miningSpeedMod, attackSpeedMod, volHueShift
+            damageMod, durabilityMod, armorMod, enchantabilityMod, miningSpeedMod, attackSpeedMod, hueMod,
+            UUID.randomUUID()
         ));
     }
 
@@ -145,7 +131,6 @@ public abstract class ItemStackMixin {
         SpecialItemData data = ((ItemStack) (Object) this).get(HardcoreTreeMod.SPECIAL_DATA);
         if (data == null) return;
 
-        // Apply Volatility to Weapon Stats
         if (slot == EquipmentSlot.MAINHAND) {
             if (data.damageMod() != 1.0f) {
                 attributeModifierConsumer.accept(EntityAttributes.GENERIC_ATTACK_DAMAGE, 
@@ -157,7 +142,6 @@ public abstract class ItemStackMixin {
             }
         }
         
-        // Apply Volatility to Armor Stats
         if (slot == EquipmentSlot.HEAD || slot == EquipmentSlot.CHEST || slot == EquipmentSlot.LEGS || slot == EquipmentSlot.FEET) {
             if (data.armorMod() != 1.0f) {
                 attributeModifierConsumer.accept(EntityAttributes.GENERIC_ARMOR, 
@@ -189,8 +173,8 @@ public abstract class ItemStackMixin {
                 addModTooltip(tooltip, "附魔亲和", data.enchantabilityMod());
             }
             
-            // Debug ID to verify uniqueness
-            tooltip.add(Text.literal("内部识别码: ").formatted(Formatting.DARK_GRAY).append(Text.literal(Integer.toHexString(System.identityHashCode(stack))).formatted(Formatting.DARK_GRAY)));
+            // Add instance ID debug
+            tooltip.add(Text.literal("内部ID: ").formatted(Formatting.DARK_GRAY).append(Text.literal(data.instanceId().toString().substring(0, 8)).formatted(Formatting.DARK_GRAY)));
         }
     }
 

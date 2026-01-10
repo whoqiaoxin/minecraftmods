@@ -7,8 +7,13 @@ import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.attribute.EntityAttribute;
 import net.minecraft.entity.attribute.EntityAttributeModifier;
 import net.minecraft.entity.attribute.EntityAttributes;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
+import net.minecraft.item.tooltip.TooltipType;
 import net.minecraft.registry.entry.RegistryEntry;
+import net.minecraft.text.Text;
+import net.minecraft.util.Formatting;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.random.Random;
 import org.spongepowered.asm.mixin.Mixin;
@@ -17,6 +22,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
+import java.util.List;
 import java.util.function.BiConsumer;
 
 @Mixin(ItemStack.class)
@@ -105,5 +111,39 @@ public abstract class ItemStackMixin {
             attributeModifierConsumer.accept(EntityAttributes.GENERIC_ARMOR, 
                 new EntityAttributeModifier(Identifier.of(HardcoreTreeMod.MOD_ID, "volatility_armor"), (double)data.armorMod() - 1.0, EntityAttributeModifier.Operation.ADD_MULTIPLIED_BASE));
         }
+    }
+
+    // 5. Tooltip for Special Values
+    @Inject(method = "getTooltip", at = @At("RETURN"))
+    private void onGetTooltip(Item.TooltipContext context, PlayerEntity player, TooltipType type, CallbackInfoReturnable<List<Text>> cir) {
+        ItemStack stack = (ItemStack) (Object) this;
+        SpecialItemData data = stack.get(HardcoreTreeMod.SPECIAL_DATA);
+        if (data != null) {
+            List<Text> tooltip = cir.getReturnValue();
+            tooltip.add(Text.empty());
+            tooltip.add(Text.literal("--- 物品特殊属性 ---").formatted(Formatting.GOLD));
+            tooltip.add(Text.literal("异常率 (Abnormality): ").formatted(Formatting.GRAY).append(Text.literal(String.valueOf(data.abnormality())).formatted(Formatting.YELLOW)));
+            tooltip.add(Text.literal("波动值 (Volatility): ").formatted(Formatting.GRAY).append(Text.literal(String.valueOf(data.volatility())).formatted(Formatting.YELLOW)));
+            tooltip.add(Text.literal("可额外附魔次数: ").formatted(Formatting.GRAY).append(Text.literal(String.valueOf(data.enchantCount())).formatted(Formatting.YELLOW)));
+            
+            if (data.volatility() > 0) {
+                tooltip.add(Text.literal("波动修正:").formatted(Formatting.DARK_PURPLE));
+                addModTooltip(tooltip, "攻击力", data.damageMod());
+                addModTooltip(tooltip, "攻击速度", data.attackSpeedMod());
+                addModTooltip(tooltip, "护甲值", data.armorMod());
+                addModTooltip(tooltip, "耐久度", data.durabilityMod());
+                addModTooltip(tooltip, "挖掘速度", data.miningSpeedMod());
+                addModTooltip(tooltip, "附魔亲和", data.enchantabilityMod());
+            }
+        }
+    }
+
+    private void addModTooltip(List<Text> tooltip, String name, float mod) {
+        if (mod == 1.0f) return;
+        float percent = (mod - 1.0f) * 100.0f;
+        String sign = percent > 0 ? "+" : "";
+        Formatting color = percent > 0 ? Formatting.GREEN : Formatting.RED;
+        tooltip.add(Text.literal("  " + name + ": ").formatted(Formatting.GRAY)
+            .append(Text.literal(sign + String.format("%.1f%%", percent)).formatted(color)));
     }
 }

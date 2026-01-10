@@ -28,6 +28,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import java.util.ArrayList;
@@ -48,6 +49,14 @@ public abstract class EnchantmentScreenHandlerMixin extends ScreenHandler {
     }
 
     @Shadow public abstract void onContentChanged(Inventory inventory);
+
+    @Redirect(method = "*", at = @At(value = "INVOKE", target = "Lnet/minecraft/item/ItemStack;isOf(Lnet/minecraft/item/Item;)Z"))
+    private boolean onIsOf(ItemStack stack, net.minecraft.item.Item item) {
+        if (item == Items.LAPIS_LAZULI) {
+            return stack.isOf(Items.LAPIS_LAZULI) || stack.isOf(Items.END_CRYSTAL);
+        }
+        return stack.isOf(item);
+    }
 
     private void applyExtraEnchantment(PlayerEntity player, ItemStack stack, ItemStack reagent) {
         this.context.run((world, pos) -> {
@@ -131,7 +140,7 @@ public abstract class EnchantmentScreenHandlerMixin extends ScreenHandler {
             int extraReagent = availableReagent - 1; 
             int consumed = 1;
             
-            if (extraReagent > 0 && reagentStack.isOf(Items.LAPIS_LAZULI)) {
+            if (extraReagent > 0 && (reagentStack.isOf(Items.LAPIS_LAZULI) || reagentStack.isOf(Items.END_CRYSTAL))) {
                 var enchantmentRegistry = registryManager.get(RegistryKeys.ENCHANTMENT);
                 List<RegistryEntry<Enchantment>> compatibleEnchantments = new ArrayList<>();
                 for (var entry : enchantmentRegistry.iterateEntries(EnchantmentTags.IN_ENCHANTING_TABLE)) {

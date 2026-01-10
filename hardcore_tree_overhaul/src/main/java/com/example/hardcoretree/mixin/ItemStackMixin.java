@@ -3,6 +3,7 @@ package com.example.hardcoretree.mixin;
 import com.example.hardcoretree.HardcoreTreeMod;
 import com.example.hardcoretree.component.SpecialItemData;
 import net.minecraft.block.BlockState;
+import net.minecraft.component.ComponentChanges;
 import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.attribute.EntityAttribute;
 import net.minecraft.entity.attribute.EntityAttributeModifier;
@@ -17,6 +18,7 @@ import net.minecraft.util.Formatting;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.random.Random;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -28,45 +30,72 @@ import java.util.function.BiConsumer;
 @Mixin(ItemStack.class)
 public abstract class ItemStackMixin {
 
-    // 1. Initialize data when a new stack is created
+    @Unique
+    private static final Random SHARED_RANDOM = Random.create();
+
+    // 1. Target all main constructors to ensure data is initialized
     @Inject(method = "<init>(Lnet/minecraft/item/ItemConvertible;I)V", at = @At("TAIL"))
-    private void onInit(net.minecraft.item.ItemConvertible item, int count, CallbackInfo ci) {
+    private void onInit1(net.minecraft.item.ItemConvertible item, int count, CallbackInfo ci) {
+        checkAndInit();
+    }
+
+    @Inject(method = "<init>(Lnet/minecraft/registry/entry/RegistryEntry;I)V", at = @At("TAIL"))
+    private void onInit2(RegistryEntry<Item> entry, int count, CallbackInfo ci) {
+        checkAndInit();
+    }
+
+    @Inject(method = "<init>(Lnet/minecraft/registry/entry/RegistryEntry;ILnet/minecraft/component/ComponentChanges;)V", at = @At("TAIL"))
+    private void onInit3(RegistryEntry<Item> entry, int count, ComponentChanges changes, CallbackInfo ci) {
+        checkAndInit();
+    }
+
+    @Unique
+    private void checkAndInit() {
         ItemStack stack = (ItemStack) (Object) this;
-        if (!stack.isEmpty() && stack.getItem().isEnchantable(stack)) {
+        if (!stack.isEmpty() && isEnchantableItem(stack)) {
             if (!stack.contains(HardcoreTreeMod.SPECIAL_DATA)) {
                 initializeSpecialData(stack);
             }
         }
     }
 
+    @Unique
+    private boolean isEnchantableItem(ItemStack stack) {
+        Item item = stack.getItem();
+        // Modern check: is it enchantable or is it a tool/armor/book
+        return item.isEnchantable(stack) || stack.getMaxCount() == 1 || item.getEnchantability() > 0;
+    }
+
+    @Unique
     private void initializeSpecialData(ItemStack stack) {
-        Random random = Random.create();
-        
-        // Abnormality
-        int abnormality = 0;
-        float roll = random.nextFloat() * 100.0f;
-        if (roll < 0.1f) abnormality = 5;
-        else if (roll < 0.4f) abnormality = 4;
-        else if (roll < 1.0f) abnormality = 3;
-        else if (roll < 2.0f) abnormality = 2;
-        else if (roll < 5.0f) abnormality = 1;
+        // Use SHARED_RANDOM for better distribution across many calls
+        synchronized (SHARED_RANDOM) {
+            // Abnormality
+            int abnormality = 0;
+            float roll = SHARED_RANDOM.nextFloat() * 100.0f;
+            if (roll < 0.1f) abnormality = 5;
+            else if (roll < 0.4f) abnormality = 4;
+            else if (roll < 1.0f) abnormality = 3;
+            else if (roll < 2.0f) abnormality = 2;
+            else if (roll < 5.0f) abnormality = 1;
 
-        // Volatility
-        int volatility = random.nextFloat() < 0.003f ? 30 : random.nextInt(30);
+            // Volatility
+            int volatility = SHARED_RANDOM.nextFloat() < 0.003f ? 30 : SHARED_RANDOM.nextInt(31); // 0-30 inclusive
 
-        float vMult = volatility * 0.02f;
-        float damageMod = 1.0f + (random.nextBoolean() ? vMult : -vMult);
-        float durabilityMod = 1.0f + (random.nextBoolean() ? vMult : -vMult);
-        float armorMod = 1.0f + (random.nextBoolean() ? vMult : -vMult);
-        float enchantabilityMod = 1.0f + (random.nextBoolean() ? vMult : -vMult);
-        float miningSpeedMod = 1.0f + (random.nextBoolean() ? vMult : -vMult);
-        float attackSpeedMod = 1.0f + (random.nextBoolean() ? vMult : -vMult);
-        float hueMod = (random.nextBoolean() ? 1.0f : -1.0f) * (volatility * 0.01f);
+            float vMult = volatility * 0.02f;
+            float damageMod = 1.0f + (SHARED_RANDOM.nextBoolean() ? vMult : -vMult);
+            float durabilityMod = 1.0f + (SHARED_RANDOM.nextBoolean() ? vMult : -vMult);
+            float armorMod = 1.0f + (SHARED_RANDOM.nextBoolean() ? vMult : -vMult);
+            float enchantabilityMod = 1.0f + (SHARED_RANDOM.nextBoolean() ? vMult : -vMult);
+            float miningSpeedMod = 1.0f + (SHARED_RANDOM.nextBoolean() ? vMult : -vMult);
+            float attackSpeedMod = 1.0f + (SHARED_RANDOM.nextBoolean() ? vMult : -vMult);
+            float hueMod = (SHARED_RANDOM.nextBoolean() ? 1.0f : -1.0f) * (volatility * 0.01f);
 
-        stack.set(HardcoreTreeMod.SPECIAL_DATA, new SpecialItemData(
-            abnormality, volatility, abnormality, 0.0f, 0.0f, 0.0f,
-            damageMod, durabilityMod, armorMod, enchantabilityMod, miningSpeedMod, attackSpeedMod, hueMod
-        ));
+            stack.set(HardcoreTreeMod.SPECIAL_DATA, new SpecialItemData(
+                abnormality, volatility, abnormality, 0.0f, 0.0f, 0.0f,
+                damageMod, durabilityMod, armorMod, enchantabilityMod, miningSpeedMod, attackSpeedMod, hueMod
+            ));
+        }
     }
 
     // 2. Modify Durability
@@ -138,6 +167,7 @@ public abstract class ItemStackMixin {
         }
     }
 
+    @Unique
     private void addModTooltip(List<Text> tooltip, String name, float mod) {
         if (mod == 1.0f) return;
         float percent = (mod - 1.0f) * 100.0f;

@@ -30,7 +30,6 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
-import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
@@ -55,6 +54,7 @@ public abstract class EnchantmentScreenHandlerMixin extends ScreenHandler {
 
     @Shadow public abstract void onContentChanged(Inventory inventory);
 
+    // 1. Fix the End Crystal slot insertion issue using ModifyArg on the Slot constructor
     @ModifyArg(method = "<init>(ILnet/minecraft/entity/player/PlayerInventory;Lnet/minecraft/screen/ScreenHandlerContext;)V",
             at = @At(value = "INVOKE", target = "Lnet/minecraft/screen/EnchantmentScreenHandler;addSlot(Lnet/minecraft/screen/slot/Slot;)Lnet/minecraft/screen/slot/Slot;", ordinal = 1),
             index = 0)
@@ -62,32 +62,27 @@ public abstract class EnchantmentScreenHandlerMixin extends ScreenHandler {
         return new Slot(slot.inventory, slot.getIndex(), slot.x, slot.y) {
             @Override
             public boolean canInsert(ItemStack stack) {
+                // Allow End Crystal in the reagent slot (replaces Lapis check)
                 return stack.isOf(Items.LAPIS_LAZULI) || stack.isOf(Items.END_CRYSTAL);
             }
         };
     }
 
-    @Redirect(method = "onContentChanged", at = @At(value = "INVOKE", target = "Lnet/minecraft/item/ItemStack;isOf(Lnet/minecraft/item/Item;)Z"))
-    private boolean onIsOf(ItemStack stack, net.minecraft.item.Item item) {
-        if (item == Items.LAPIS_LAZULI) {
-            return stack.isOf(Items.LAPIS_LAZULI) || stack.isOf(Items.END_CRYSTAL);
-        }
-        return stack.isOf(item);
-    }
-
+    // 2. Override onContentChanged logic to enable buttons when End Crystal is present
     @Inject(method = "onContentChanged", at = @At("TAIL"))
     private void onContentChangedTail(Inventory inventory, CallbackInfo ci) {
         if (inventory == this.inventory) {
             ItemStack itemStack = inventory.getStack(0);
             ItemStack reagentStack = inventory.getStack(1);
 
+            // If we have an End Crystal and the item has "Extra Enchantment" counts left
             if (!itemStack.isEmpty() && reagentStack.isOf(Items.END_CRYSTAL)) {
                 SpecialItemData data = itemStack.get(HardcoreTreeMod.SPECIAL_DATA);
                 if (data != null && data.enchantCount() > 0) {
-                    // Force buttons to be enabled for Extra Enchantment
+                    // Force buttons to be enabled for Extra Enchantment mode
                     for (int i = 0; i < 3; i++) {
-                        this.enchantmentPower[i] = 30;
-                        this.enchantmentId[i] = 1; // Dummy ID
+                        this.enchantmentPower[i] = 30; // Level 30 requirement
+                        this.enchantmentId[i] = 1; // Dummy ID to enable button
                         this.enchantmentLevel[i] = 10; // Dummy Level
                     }
                 }
@@ -103,10 +98,11 @@ public abstract class EnchantmentScreenHandlerMixin extends ScreenHandler {
                     bookshelves++;
                 }
             }
+            // Bookshelf / 3 = levels added (breaking caps)
             int increase = Math.max(1, bookshelves / 3);
 
             ItemEnchantmentsComponent enchants = stack.get(DataComponentTypes.ENCHANTMENTS);
-            if (enchants == null) return;
+            if (enchants == null || enchants.isEmpty()) return;
 
             ItemEnchantmentsComponent.Builder builder = new ItemEnchantmentsComponent.Builder(enchants);
             for (Map.Entry<RegistryEntry<Enchantment>, Integer> entry : enchants.getEnchantmentEntries()) {
@@ -114,12 +110,14 @@ public abstract class EnchantmentScreenHandlerMixin extends ScreenHandler {
             }
             stack.set(DataComponentTypes.ENCHANTMENTS, builder.build());
 
+            // Consume End Crystals (at least 1, up to the increase amount)
             int consumedCrystals = Math.min(reagent.getCount(), Math.max(1, increase));
             if (!player.getAbilities().creativeMode) {
                 player.addExperienceLevels(-30);
                 reagent.decrement(consumedCrystals);
             }
 
+            // Update Special Data (consume 1 count, shift visuals)
             SpecialItemData data = stack.get(HardcoreTreeMod.SPECIAL_DATA);
             if (data != null) {
                 float hue = data.hueShift() + (10 + world.getRandom().nextFloat() * 20);
@@ -134,6 +132,7 @@ public abstract class EnchantmentScreenHandlerMixin extends ScreenHandler {
         });
     }
 
+    // 3. Handle the button click for Extra Enchantment
     @Inject(method = "onButtonClick", at = @At("HEAD"), cancellable = true)
     private void onButtonClick(PlayerEntity player, int id, CallbackInfoReturnable<Boolean> cir) {
         ItemStack itemStack = this.inventory.getStack(0);
@@ -148,15 +147,12 @@ public abstract class EnchantmentScreenHandlerMixin extends ScreenHandler {
             }
         }
         
-        if (itemStack.isEmpty()) return;
-
-        // Redirect vanilla enchantment if using End Crystal but no extra enchantments
+        // If it's a normal click but with End Crystal, we might need to block it 
+        // if no extra enchantments are available.
         if (reagentStack.isOf(Items.END_CRYSTAL)) {
-             // Handle as if it were Lapis for vanilla enchantments if we want to allow that
-             // But the user specifically wants End Crystal for "Extra Enchantment"
-             if (data == null || data.enchantCount() <= 0) {
-                 // Do nothing, let it fail or handle normally
-             }
+            if (data == null || data.enchantCount() <= 0) {
+                cir.setReturnValue(false);
+            }
         }
     }
 }
